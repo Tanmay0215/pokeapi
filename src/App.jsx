@@ -8,10 +8,11 @@ import Pokemon from './pages/Pokemon.jsx'
 import FindPokemon from './pages/FindPokemon.jsx'
 import ShadowPokemon from './pages/ShadowPokemon.jsx'
 import { ToastContainer } from 'react-toastify'
+import Layout from './components/layout/Layout.jsx'
 
 function App() {
   return (
-    <div className="min-h-screen font-manrope bg-gradient-to-r from-blue-100 to-purple-100">
+    <Layout>
       <ToastContainer />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -23,7 +24,7 @@ function App() {
         <Route path="/shadow" element={<ShadowPokemon />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-    </div>
+    </Layout>
   )
 }
 

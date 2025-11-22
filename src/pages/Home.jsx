@@ -1,137 +1,117 @@
 import { useState, useEffect } from 'react'
-import Navbar from '../components/Navbar'
-import Footer from '../components/Footer'
-import Loader from '../components/Loader'
-import PokemonCard from '../components/PokemonCard'
-import JSONPokemons from '../../data/allpokemons.json'
+import { useAllPokemons, useTypeDetails } from '../hooks/usePokemon'
+import PokemonCard from '../components/pokemon/PokemonCard'
+import Loader from '../components/ui/Loader'
+import { Search, Filter } from 'lucide-react'
 
 function Home() {
-  const [pokemons, setPokemons] = useState([])
-  const [loading, setLoading] = useState(true)
   const [selectedType, setSelectedType] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const [displayedCount, setDisplayedCount] = useState(24)
+
+  const { data: allPokemons, isLoading: isLoadingAll } = useAllPokemons()
+  const { data: typeData, isLoading: isLoadingType } = useTypeDetails(selectedType !== 'all' ? selectedType : null)
 
   const types = [
-    'All',
-    'Normal',
-    'Fighting',
-    'Flying',
-    'Poison',
-    'Ground',
-    'Rock',
-    'Bug',
-    'Ghost',
-    'Fire',
-    'Water',
-    'Grass',
-    'Electric',
-    'Psychic',
-    'Ice',
-    'Dragon',
-    'Dark',
-    'Steel',
-    'Fairy',
+    'All', 'Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Fire',
+    'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Steel', 'Fairy',
   ]
 
-  const fetchPokemons = async () => {
-    let fetchedPokemons = []
-    if (localStorage.getItem('allPokemons')) {
-      fetchedPokemons = JSON.parse(localStorage.getItem('allPokemons'))
-      setPokemons(fetchedPokemons)
-      setLoading(false)
-      return
-    }
+  // Determine which list to use
+  const sourceList = selectedType === 'all' 
+    ? (allPokemons || []) 
+    : (typeData?.pokemon?.map(p => p.pokemon) || [])
 
-    // let TOTAL = await fetch('https://pokeapi.co/api/v2/pokemon/')
-    //   .then((response) => response.json())
-    //   .then((data) => data.count)
-    //   .catch((err) => console.log(err))
+  // Filter by search query
+  const filteredList = sourceList.filter(p => 
+    p.name.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
-    const TOTAL = 50
-    for (let i = 1; i <= TOTAL; i++) {
-      try {
-        const response = await fetch('https://pokeapi.co/api/v2/pokemon/' + i)
-        const data = await response.json()
-        fetchedPokemons.push({
-          id: data.id,
-          name: data.name,
-          sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${data.id}.png`,
-          // sprite: data.sprites.front_default,
-          stats: data.stats.map((stat) => ({
-            name: stat.stat.name,
-            value: stat.base_stat,
-          })),
-          types: data.types.map((type) => type.type.name),
-        })
-      } catch (err) {
-        console.log(err)
-      }
-    }
-    localStorage.setItem('allPokemons', JSON.stringify(fetchedPokemons))
-    setPokemons(fetchedPokemons)
-    setLoading(false)
+  // Pagination (Infinite Scroll simulated)
+  const visibleList = filteredList.slice(0, displayedCount)
+
+  const handleLoadMore = () => {
+    setDisplayedCount(prev => prev + 24)
   }
 
+  const isLoading = (selectedType === 'all' && isLoadingAll) || (selectedType !== 'all' && isLoadingType)
+
+  // Reset display count on filter change
   useEffect(() => {
-    localStorage.setItem('allPokemons', JSON.stringify(JSONPokemons))
-    fetchPokemons()
-  }, [])
-
-  if (loading) {
-    return (
-      <div className="text-center bg-white flex flex-col gap-10 justify-center items-center h-screen p-5">
-        <Loader />
-        <div className="font-medium text-lg animate-pulse">
-          Please wait while we catch all your pokemons!!
-        </div>
-      </div>
-    )
-  }
-
-  const filteredPokemons = pokemons.filter((pokemon) => {
-    return (
-      (selectedType === 'all' ||
-        pokemon.types.some((type) => type === selectedType)) &&
-      pokemon.name.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  })
+    setDisplayedCount(24)
+  }, [selectedType, searchQuery])
 
   return (
-    <div>
-      <Navbar />
-      <div className="mx-auto text-center">
-        <h1 className="text-5xl font-bold p-10 font-serif text-red-700">
+    <div className="space-y-8">
+      <div className="text-center space-y-4">
+        <h1 className="text-5xl font-bold font-serif text-red-500 drop-shadow-sm">
           The Ultimate Pokédex
         </h1>
-        <input
-          type="text"
-          placeholder="Search Pokémon"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="px-5 py-2 bg-transparent rounded-lg outline-none"
-        />
-        <select
-          className="px-5 py-2 bg-transparent rounded-lg outline-none"
-          onChange={(e) => setSelectedType(e.target.value)}
-        >
-          {types.map((type, index) => (
-            <option
-              key={index}
-              value={type.toLowerCase()}
+        <p className="text-gray-600">Discover and explore the world of Pokémon</p>
+        
+        <div className="flex flex-col md:flex-row justify-center items-center gap-4 max-w-2xl mx-auto">
+          <div className="relative w-full md:w-2/3">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+            <input
+              type="text"
+              placeholder="Search Pokémon..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-3 bg-white rounded-xl shadow-sm border border-gray-200 focus:ring-2 focus:ring-red-300 focus:border-transparent outline-none transition-all"
+            />
+          </div>
+          
+          <div className="relative w-full md:w-1/3">
+            <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+            <select
+              className="w-full pl-10 pr-4 py-3 bg-white rounded-xl shadow-sm border border-gray-200 focus:ring-2 focus:ring-red-300 focus:border-transparent outline-none appearance-none cursor-pointer transition-all"
               onChange={(e) => setSelectedType(e.target.value)}
-              className="p-2 rounded-lg text-sm shadow-md"
+              value={selectedType}
             >
-              {type}
-            </option>
-          ))}
-        </select>
+              {types.map((type, index) => (
+                <option
+                  key={index}
+                  value={type.toLowerCase()}
+                >
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 p-3 md:p-5 md:grid-cols-4 lg:grid-cols-6 md:gap-4">
-        {filteredPokemons.map((pokemon, index) => {
-          return <PokemonCard key={index} pokemon={pokemon} />
-        })}
-      </div>
-      <Footer />
+
+      {isLoading ? (
+        <div className="flex flex-col justify-center items-center h-64">
+          <Loader />
+          <p className="mt-4 text-gray-500 animate-pulse">Catching them all...</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6">
+            {visibleList.map((pokemon) => (
+              <PokemonCard key={pokemon.name} name={pokemon.name} />
+            ))}
+          </div>
+          
+          {visibleList.length === 0 && (
+            <div className="text-center py-20">
+              <p className="text-xl text-gray-500">No Pokémon found matching your criteria.</p>
+            </div>
+          )}
+
+          {visibleList.length < filteredList.length && (
+            <div className="flex justify-center pt-8">
+              <button 
+                onClick={handleLoadMore}
+                className="px-8 py-3 bg-red-500 text-white rounded-full font-semibold shadow-lg hover:bg-red-600 hover:scale-105 transition-all"
+              >
+                Load More Pokémon
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

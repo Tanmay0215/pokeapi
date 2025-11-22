@@ -1,87 +1,88 @@
-import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { TypeColor } from '../context/Types'
-import Navbar from '../components/Navbar'
-import Footer from '../components/Footer'
-import { types } from '../context/Types'
-import Loader from '../components/Loader'
+import Loader from '../components/ui/Loader'
+import PokemonCard from '../components/pokemon/PokemonCard'
+import { useTypeDetails } from '../hooks/usePokemon'
+import { ArrowLeft, Swords, Zap } from 'lucide-react'
+import clsx from 'clsx'
 
 function Type() {
-  const [loading, setLoading] = useState(true)
-  const [typeData, setTypeData] = useState({})
-  const type = useParams().id
+  const { id: typeName } = useParams()
+  const navigate = useNavigate()
+  const { data: typeData, isLoading } = useTypeDetails(typeName)
 
-  const typeIndex = types.indexOf(type) + 1
-
-  const fetchType = async () => {
-    try {
-      const response = await fetch(
-        `https://pokeapi.co/api/v2/type/${typeIndex}`
-      )
-      const data = await response.json()
-      // setData({ ...data })
-      setTypeData({
-        ...data,
-        moves: data.moves
-          .map((move) => move.name)
-          .sort()
-          .slice(0, 20),
-        pokemons: data.pokemon
-          .map((pokemon) => pokemon.pokemon.name)
-          .sort()
-          .slice(0, 20),
-      })
-      console.log()
-      setLoading(false)
-    } catch (error) {
-      console.error('Error fetching data:', error)
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    fetchType()
-  }, [typeIndex])
-
-  if (loading) {
+  if (isLoading) {
     return (
-      <div className="text-center bg-white flex flex-col gap-10 justify-center items-center h-screen p-5">
+      <div className="flex justify-center items-center h-96">
         <Loader />
       </div>
     )
   }
 
+  if (!typeData) {
+      return <div>Type not found</div>
+  }
+
+  const moves = typeData.moves.slice(0, 20)
+  const pokemons = typeData.pokemon.slice(0, 20) // Limit to 20 for performance or implement load more
+
   return (
-    <div>
-      <Navbar />
-      <h1
-        className={`text-center text-4xl font-bold p-8 uppercase text-gray-100 ${TypeColor[type]}`}
+    <div className="space-y-8">
+      <button 
+        onClick={() => navigate(-1)} 
+        className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
       >
-        {type}
-      </h1>
-      <h2 className="text-center text-3xl p-5 font-semibold">Attacks</h2>
-      <div className="flex flex-wrap gap-2 p-5 justify-center">
-        {typeData.moves.map((move) => (
-          <div
-            key={move}
-            className={`px-3 py-1 ${TypeColor[type]} text-white rounded-full text-sm capitalize`}
-          >
-            {move}
-          </div>
-        ))}
+        <ArrowLeft size={20} /> Back
+      </button>
+
+      <div className={clsx(
+          "rounded-3xl p-8 text-white shadow-lg relative overflow-hidden",
+          TypeColor[typeName] || "bg-gray-500"
+      )}>
+         <div className="relative z-10 text-center">
+            <h1 className="text-6xl font-bold uppercase tracking-widest drop-shadow-md">{typeName}</h1>
+            <p className="mt-2 text-white/90 font-medium">Type Analysis</p>
+         </div>
+         <div className="absolute top-0 left-0 w-full h-full bg-white/10 backdrop-blur-[2px]"></div>
       </div>
-      <h2 className="text-3xl text-center p-5 font-semibold">Pokemons</h2>
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-4 p-5">
-        {typeData.pokemons.map((pokemon) => (
-          <div
-            key={pokemon}
-            className={`bg-white p-2 rounded-md uppercase shadow text-sm text-center bg-opacity-60 ${TypeColor[type]}`}
-          >
-            {pokemon}
-          </div>
-        ))}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+         {/* Moves Section */}
+         <div className="lg:col-span-1">
+            <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <Swords className="text-red-500" /> Top Moves
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                    {moves.map((m) => (
+                        <span 
+                            key={m.name}
+                            className={clsx(
+                                "px-3 py-1 text-xs font-bold uppercase rounded-full text-white shadow-sm",
+                                TypeColor[typeName] || "bg-gray-500"
+                            )}
+                        >
+                            {m.name.replace('-', ' ')}
+                        </span>
+                    ))}
+                </div>
+            </div>
+         </div>
+
+         {/* Pokemons Section */}
+         <div className="lg:col-span-2">
+             <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+                <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <Zap className="text-yellow-500" /> Key Pokémon
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {pokemons.map((p) => (
+                        <PokemonCard key={p.pokemon.name} name={p.pokemon.name} />
+                    ))}
+                </div>
+             </div>
+         </div>
       </div>
-      <Footer />
     </div>
   )
 }

@@ -1,139 +1,195 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { TypeColor } from '../context/Types'
-import Navbar from '../components/Navbar'
-import Footer from '../components/Footer'
 import { useEffect, useState } from 'react'
-import Loader from '../components/Loader'
+import Loader from '../components/ui/Loader'
+import { usePokemonDetails } from '../hooks/usePokemon'
 import {
   addToWishlist,
   removeFromWishlist,
   isInWishlist,
-} from '../utils/Wishlist'
+} from '../lib/wishlist'
+import { Heart, ArrowLeft, Ruler, Weight } from 'lucide-react'
+import clsx from 'clsx'
 
 const Pokemon = () => {
   const { id } = useParams()
-  const [pokemon, setPokemon] = useState({})
-  const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
   const [inWishlist, setInWishlist] = useState(false)
 
-  const fetchPokemon = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`)
-      const data = await response.json()
-      setPokemon({
-        id: data.id,
-        name: data.name,
-        sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${data.id}.png`,
-        types: data.types.map((type) => type.type.name),
-        weight: data.weight,
-        height: data.height,
-        abilities: data.abilities.map((ability) => ability.ability.name),
-        stats: data.stats.map((stat) => ({
-          name: stat.stat.name,
-          value: stat.base_stat,
-        })),
-        // voice: `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${data.id}.ogg`
-      })
-    } catch (error) {
-      console.error('Error fetching data:', error)
-    } finally {
-      setLoading(false)
+  const { data: pokemonData, isLoading, isError } = usePokemonDetails(id)
+
+  // Check wishlist status when id changes
+  useEffect(() => {
+    // Need to convert id to number if stored as number, or string if stored as string
+    // Pokemon API returns id as number.
+    if (id) {
+      setInWishlist(isInWishlist(Number(id)) || isInWishlist(String(id)))
     }
-  }
-
-  useEffect(() => {
-    fetchPokemon()
-  }, [id])
-
-  useEffect(() => {
-    setInWishlist(isInWishlist(id))
   }, [id])
 
   const handleWishlistClick = () => {
+    if (!pokemonData) return
+
+    const pokemonForWishlist = {
+      id: pokemonData.id,
+      name: pokemonData.name,
+      sprite: pokemonData.sprites.other['official-artwork'].front_default,
+      types: pokemonData.types.map((t) => t.type.name),
+    }
+
     if (inWishlist) {
-      removeFromWishlist(id)
+      removeFromWishlist(pokemonData.id)
       setInWishlist(false)
     } else {
-      addToWishlist(pokemon)
+      addToWishlist(pokemonForWishlist)
       setInWishlist(true)
     }
   }
 
-  if (loading) {
+  if (isLoading) {
     return (
-      <div className="bg-white flex justify-center items-center h-screen">
+      <div className="flex justify-center items-center h-96">
         <Loader />
       </div>
     )
   }
 
+  if (isError || !pokemonData) {
+    return (
+      <div className="text-center py-20">
+        <h2 className="text-2xl font-bold text-red-500">Pokémon not found!</h2>
+        <button onClick={() => navigate('/')} className="mt-4 text-blue-500 hover:underline">
+          Go back home
+        </button>
+      </div>
+    )
+  }
+
+  const sprite = pokemonData.sprites.other['official-artwork'].front_default || pokemonData.sprites.front_default
+  const types = pokemonData.types.map((type) => type.type.name)
+
   return (
-    <div>
-      <Navbar />
-      {/* <audio src={pokemon.voice} autoPlay /> */}
-      <div className="flex flex-col md:flex-row md:gap-10 items-center justify-center rounded-md text-gray-700">
-        <div className="flex flex-col justify-center">
-          <img
-            src={pokemon.sprite}
-            alt={pokemon.name}
-            className="h-64 md:h-80"
-          />
-          <button
-            onClick={handleWishlistClick}
-            className={`${
-              inWishlist ? 'bg-red-500' : 'bg-green-400'
-            } text-gray-100 font-semibold px-4 py-2 rounded-md mt-4`}
-          >
-            {inWishlist ? 'Remove from Wishlist' : 'Add to Wishlist'}
-          </button>
+    <div className="max-w-4xl mx-auto">
+      <button 
+        onClick={() => navigate(-1)} 
+        className="mb-6 flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
+      >
+        <ArrowLeft size={20} /> Back
+      </button>
+
+      <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+        <div className={clsx(
+          "h-32 md:h-48 w-full relative", 
+          TypeColor[types[0]] || "bg-gray-200"
+        )}>
+          <div className="absolute -bottom-16 left-1/2 transform -translate-x-1/2 md:left-12 md:translate-x-0">
+            <div className="bg-white p-2 rounded-full shadow-lg">
+               <img
+                src={sprite}
+                alt={pokemonData.name}
+                className="h-32 w-32 md:h-48 md:w-48 object-contain bg-gray-50 rounded-full"
+              />
+            </div>
+          </div>
         </div>
-        <div>
-          <h1 className="capitalize text-4xl py-3 font-bold text-gray-800 justify-start">
-            {pokemon.name}
-          </h1>
-          <div className="flex flex-wrap gap-1 justify-start">
-            {pokemon.types &&
-              pokemon.types.map((type, index) => (
-                <div
-                  key={index}
-                  onClick={() => navigate(`/type/${type}`)}
-                  className={`px-3 py-1 rounded-full text-sm shadow-sm bg-opacity-50 capitalize ${TypeColor[type]} text-white`}
-                >
-                  {type}
-                </div>
-              ))}
-          </div>
-          <p className="mt-2">Weight: {pokemon.weight / 10} kg</p>
-          <p>Height: {pokemon.height / 10} m</p>
-          <div className="mt-2">
-            <h3 className="text-lg font-semibold text-gray-800">Abilities:</h3>
-            <ul className="list-disc list-inside">
-              {pokemon.abilities &&
-                pokemon.abilities.map((ability, index) => (
-                  <li key={index} className="capitalize">
-                    {ability.replace('-', ' ')}
-                  </li>
+
+        <div className="pt-20 px-6 pb-8 md:pl-64">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+            <div>
+              <h1 className="capitalize text-4xl font-bold text-gray-800">
+                {pokemonData.name}
+              </h1>
+              <div className="flex gap-2 mt-2">
+                {types.map((type) => (
+                  <span
+                    key={type}
+                    onClick={() => navigate(`/type/${type}`)}
+                    className={clsx(
+                      "px-3 py-1 rounded-full text-sm font-medium cursor-pointer hover:opacity-80 transition-opacity text-gray-900",
+                      TypeColor[type] || "bg-gray-200"
+                    )}
+                  >
+                    {type}
+                  </span>
                 ))}
-            </ul>
+              </div>
+            </div>
+
+            <button
+              onClick={handleWishlistClick}
+              className={clsx(
+                "mt-4 md:mt-0 flex items-center gap-2 px-6 py-2 rounded-full font-semibold transition-all shadow-sm",
+                inWishlist 
+                  ? "bg-red-100 text-red-600 hover:bg-red-200" 
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+              )}
+            >
+              <Heart size={20} fill={inWishlist ? "currentColor" : "none"} />
+              {inWishlist ? 'In Wishlist' : 'Add to Wishlist'}
+            </button>
           </div>
-          <div className="mt-4">
-            <h3 className="text-lg font-semibold text-gray-800">Stats:</h3>
-            {pokemon.stats &&
-              pokemon.stats.map((stat) => (
-                <div
-                  key={stat.name}
-                  className="flex justify-between capitalize"
-                >
-                  <span>{stat.name.replace('-', ' ')}:</span>
-                  <span>{stat.value}</span>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Stats */}
+            <div>
+              <h3 className="text-xl font-bold text-gray-800 mb-4">Base Stats</h3>
+              <div className="space-y-3">
+                {pokemonData.stats.map((stat) => (
+                  <div key={stat.stat.name}>
+                    <div className="flex justify-between text-sm mb-1 capitalize text-gray-600">
+                      <span>{stat.stat.name.replace('-', ' ')}</span>
+                      <span className="font-semibold">{stat.base_stat}</span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-2.5">
+                      <div 
+                        className="bg-blue-500 h-2.5 rounded-full transition-all duration-1000 ease-out"
+                        style={{ width: `${Math.min(stat.base_stat, 100)}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Info */}
+            <div className="space-y-6">
+              <div className="bg-gray-50 p-4 rounded-xl">
+                <h3 className="text-lg font-bold text-gray-800 mb-3">Physical Traits</h3>
+                <div className="flex gap-6">
+                   <div className="flex items-center gap-2">
+                     <Weight size={20} className="text-gray-400" />
+                     <div>
+                       <p className="text-xs text-gray-500">Weight</p>
+                       <p className="font-semibold">{pokemonData.weight / 10} kg</p>
+                     </div>
+                   </div>
+                   <div className="flex items-center gap-2">
+                     <Ruler size={20} className="text-gray-400" />
+                     <div>
+                       <p className="text-xs text-gray-500">Height</p>
+                       <p className="font-semibold">{pokemonData.height / 10} m</p>
+                     </div>
+                   </div>
                 </div>
-              ))}
+              </div>
+
+              <div>
+                <h3 className="text-lg font-bold text-gray-800 mb-2">Abilities</h3>
+                <div className="flex flex-wrap gap-2">
+                  {pokemonData.abilities.map((ability) => (
+                    <span 
+                      key={ability.ability.name} 
+                      className="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg capitalize text-sm font-medium border border-blue-100"
+                    >
+                      {ability.ability.name.replace('-', ' ')}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-      <Footer />
     </div>
   )
 }
